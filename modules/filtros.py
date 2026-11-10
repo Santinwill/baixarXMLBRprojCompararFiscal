@@ -12,10 +12,13 @@ def configurar_filtros(page: Page, modo="documentos"):
     print(page.title())
     page.check('input[name="radiotipo"][value="recebidas"]')
     if modo == "documentos":
+        page.uncheck("#chknfsen")
         page.check("#chknfe")
         page.check("#chkcte")
     elif modo == "nfse":
-        page.wait_for_selector("#chknfsen",timeout=10000)
+        page.uncheck("#chknfe")
+        page.uncheck("#chkcte")
+        page.wait_for_selector("#chknfsen", timeout=10000)
         page.check("#chknfsen")
     page.check('input[name="checktransf"]')
     data_consulta = obter_data_anterior()

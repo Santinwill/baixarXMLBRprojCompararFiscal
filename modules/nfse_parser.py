@@ -1,6 +1,29 @@
 from pathlib import Path
 import xml.etree.ElementTree as ET
+import re
 
+
+CARACTERES_XML_INVALIDOS = re.compile(
+    "["
+    "\x00-\x08"
+    "\x0B"
+    "\x0C"
+    "\x0E-\x1F"
+    "\x7F"
+    "]"
+)
+
+
+def carregar_xml(caminho_xml):
+    caminho_xml = Path(caminho_xml)
+    conteudo = caminho_xml.read_bytes()
+    try:
+        texto = conteudo.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        texto = conteudo.decode("latin-1")
+
+    texto = CARACTERES_XML_INVALIDOS.sub("", texto)
+    return ET.fromstring(texto)
 
 def remover_namespace(tag):
     if "}" in tag:
@@ -54,8 +77,7 @@ def obter_chave_nfse(root):
 
 def processar_nfse(caminho_xml):
     caminho_xml = Path(caminho_xml)
-    tree = ET.parse(caminho_xml)
-    root = tree.getroot()
+    root = carregar_xml(caminho_xml)
     if identificar_tipo_documento(root) != "NFSe":
         raise ValueError(
             f"{caminho_xml.name} não é NFSe"
@@ -221,14 +243,16 @@ def processar_pasta_nfses(xml_dir):
         return resultados
     for arquivo_xml in sorted(pasta.glob("*.xml")):
         try:
-            tree = ET.parse(arquivo_xml)
-            root = tree.getroot()
+            root = carregar_xml(arquivo_xml)
             if (identificar_tipo_documento(root)!= "NFSe"):
                 continue
             resultados.append(processar_nfse(arquivo_xml))
 
         except ET.ParseError:
-            continue
+            print(
+                f"NFSe com XML inválido: "
+                f"{arquivo_xml.name} | {erro}"
+            )
 
         except Exception as erro:
             print(

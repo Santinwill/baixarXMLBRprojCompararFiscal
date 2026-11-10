@@ -57,16 +57,24 @@ def main():
                 logger.info("Todas as páginas foram processadas")
                 print("Iniciando geração da planilha fiscal...")
                 logger.info("Iniciando geração da planilha fiscal...")
+                nfes = processar_pasta_xmls("xmls")
+                ctes = processar_pasta_ctes("xmls")
+                nfses = processar_pasta_nfses("xmls")
                 documentos = []
-                documentos.extend(processar_pasta_xmls("xmls"))
-                documentos.extend(processar_pasta_ctes("xmls"))
-                documentos.extend(processar_pasta_nfses("xmls"))
-                logger.info(f"NF e CTe processados: {len(documentos)}")
-                print(f"NF-es encontradas: {len(processar_pasta_xmls('xmls'))}")
-                print(f"CT-es encontrados: {len(processar_pasta_ctes('xmls'))}")
-                print(f"NFse encontrados: {len(processar_pasta_nfses('xmls'))}")
-                registros = mapear_documentos(documentos)
+                documentos.extend(nfes)
+                documentos.extend(ctes)
+                documentos.extend(nfses)
+                print(f"NF-es encontradas: {len(nfes)}")
+                print(f"CT-es encontrados: {len(ctes)}")
+                print(f"NFSe encontradas: {len(nfses)}")
                 print(f"Documentos totais: {len(documentos)}")
+                logger.info(
+                    f"Documentos processados: "
+                    f"{len(nfes)} NF-e, "
+                    f"{len(ctes)} CT-e e "
+                    f"{len(nfses)} NFS-e"
+                )
+                registros = mapear_documentos(documentos)
                 print(f"Registros encontrados: {len(registros)}")
                 logger.info(f"Registros fiscais gerados: {len(registros)}")
                 if registros:

@@ -1,325 +1,679 @@
-# BRprojXML
+# baixarXMLBRprojCompararFiscal
 
-Automação desenvolvida para consulta, download, processamento e consolidação de documentos fiscais eletrônicos obtidos através do portal BR Proj.
+Automação Python para consultar documentos fiscais de **entradas** no novo portal BRProj, baixar XMLs de **NF-e, CT-e e NFS-e** e atualizar incrementalmente a planilha `Base_Fiscal.xlsx` para conferência fiscal.
 
----
+## Situação da migração
 
-# Objetivo
+- Branch local: `main`.
+- Última versão identificada: `v0.6.0`.
+- Login, filtros, download, extração, parsers e mapeamento testados separadamente.
+- Primeira execução completa no novo portal concluída localmente sem erros.
+- Pendente: validar a segunda execução para confirmar a prevenção de duplicidades no Excel.
+- Pendente: publicar a atualização no Git e validar a execução na VM.
 
-Automatizar o processo diário de obtenção de documentos fiscais eletrônicos, eliminando atividades manuais e consolidando as informações em uma única base Excel para conferência fiscal.
+## Objetivo
 
----
+Automatizar a obtenção de documentos fiscais recebidos e serviços tomados no BRProj, mantendo uma base fiscal consolidada para conferência com os lançamentos do CIGAM.
 
-# Escopo Atual (v0.4.0)
+O projeto contempla:
 
-O projeto atualmente realiza:
+- Consulta automática dos documentos do dia anterior.
+- Seleção de todas as empresas disponíveis.
+- Download dos XMLs de NF-e, CT-e e NFS-e.
+- Extração e armazenamento dos XMLs.
+- Identificação de arquivos duplicados.
+- Exclusão de eventos de cancelamento da extração.
+- Processamento dos documentos fiscais.
+- Mapeamento dos dados para o layout da Base Fiscal.
+- Geração incremental da planilha `Base_Fiscal.xlsx`.
+- Registro de logs e estatísticas.
 
-- Login automático no portal BR Proj
-- Consulta automática de documentos recebidos
-- Download automático dos arquivos disponibilizados
-- Navegação entre múltiplas páginas de resultado
-- Extração automática de arquivos ZIP
-- Organização dos XMLs baixados
-- Leitura de documentos NF-e
-- Leitura de documentos CT-e
-- Leitura de documentos NFS-e
-- Conversão para estrutura fiscal padronizada
-- Consolidação dos documentos em Base_Fiscal.xlsx
-- Controle de duplicidade através da coluna CHAVE_ITEM
-- Atualização incremental da base histórica
-- Geração de logs de execução
+## Fluxo de execução
 
----
+O processamento segue esta sequência:
 
-# Estrutura Atual do Projeto
+1. Acessa o novo portal BRProj.
+2. Realiza autenticação utilizando as credenciais do `.env`.
+3. Seleciona todas as empresas disponíveis, independentemente da quantidade.
+4. Acessa a aba **Recebidos/Tomados**.
+5. Seleciona o período **Ontem**.
+6. Executa **Download > XML (.zip)**.
+7. Salva o arquivo ZIP em `downloads/`.
+8. Extrai os XMLs para `xmls/`.
+9. Ignora eventos de cancelamento.
+10. Identifica arquivos XML já existentes.
+11. Processa NF-e, CT-e e NFS-e.
+12. Executa o mapeamento fiscal.
+13. Atualiza incrementalmente a `Base_Fiscal.xlsx`.
+14. Registra logs e estatísticas.
 
-```text
-BRprojXML/
-│
-├── downloads/
-├── logs/
-├── outputs/
-├── xmls/
-│
-├── modules/
-│   ├── config.py
-│   ├── login.py
-│   ├── filtros.py
-│   ├── pagination.py
-│   ├── download.py
-│   ├── extractor.py
-│   ├── nfe_parser.py
-│   ├── cte_parser.py
-│   ├── nfse_parser.py
-│   ├── fiscal_mapper.py
-│   ├── excel_exporter.py
-│   ├── logger.py
-│   └── statistics.py
-│
-├── main.py
-├── requirements.txt
-├── executar_brprojTI.bat
-├── executar_brprojW.bat
-├── .env
-├── .env.example
-└── README.md
-```
+### Novo portal BRProj
 
----
+Endereço:
 
-# Fluxo Atual da Automação
+`https://appbrgde.brproj.com.br/login`
 
-## Etapa 1 - Consulta no Portal
+A consulta utiliza:
 
-1. Acessa o portal BR Proj
-2. Realiza autenticação
-3. Configura filtros automaticamente
-4. Consulta documentos recebidos
-5. Navega por todas as páginas disponíveis
+- Menu: **Recebidos/Tomados**
+- Período: **Ontem**
+- Empresas: todas as disponíveis
+- Download: **XML (.zip)**
 
-## Etapa 2 - Download
+O período Ontem corresponde ao dia anterior à execução.
 
-6. Seleciona todos os documentos da página
-7. Realiza exportação automática
-8. Salva os arquivos na pasta downloads
+Exemplo:
 
-## Etapa 3 - Processamento
+- Execução: 10/12/2026
+- Consulta: 09/12/2026
 
-9. Extrai arquivos ZIP
-10. Move XMLs para a pasta xmls
-11. Ignora XMLs já existentes
+O nome do ZIP é determinado pelo BRProj e não deve ser utilizado isoladamente para identificar o período consultado.
 
-## Etapa 4 - Leitura Fiscal
+### Download único
 
-12. Processa NF-es
-13. Processa CT-es
-14. Processa NFS-es
+O novo portal permite baixar os documentos filtrados em um único arquivo ZIP.
 
-## Etapa 5 - Consolidação
+O arquivo pode conter:
 
-15. Mapeia os documentos para o layout fiscal
-16. Gera registros fiscais padronizados
-17. Valida duplicidades por CHAVE_ITEM
-18. Atualiza a Base_Fiscal.xlsx
+- NF-e
+- CT-e
+- NFS-e
 
----
+Não é necessário realizar downloads separados por tipo de documento.
 
-# Documentos Suportados
+Também não é necessário utilizar a paginação do portal antigo.
 
-## NF-e
+O módulo `pagination.py` permanece como código legado, mas não é utilizado pelo novo `main.py`.
 
-Suporte para:
-
-- Dados do emitente
-- Dados do destinatário
-- Produtos
-- CFOP
-- NCM
-- ICMS
-- PIS
-- COFINS
-- IPI
-- Retenções
-- Informações complementares
-
-## CT-e
-
-Suporte para:
-
-- Emitente
-- Remetente
-- Destinatário
-- Tomador
-- Prestação de transporte
-- Valores fiscais
-- ICMS
-- Chaves NF-e relacionadas
-
-## NFS-e
-
-Suporte para:
-
-- Prestador
-- Tomador
-- Dados do serviço
-- Valor do serviço
-- Informações complementares
-
----
-
-# Base Fiscal
-
-O sistema gera o arquivo:
+## Estrutura do projeto
 
 ```text
-outputs\Base_Fiscal.xlsx
+baixarXMLBRprojCompararFiscal/
+|
+|-- main.py
+|-- .env
+|-- .env.example
+|-- .gitignore
+|-- requirements.txt
+|-- README.md
+|
+|-- modules/
+|   |-- __init__.py
+|   |-- config.py
+|   |-- login.py
+|   |-- filtros.py
+|   |-- download.py
+|   |-- extractor.py
+|   |-- nfe_parser.py
+|   |-- cte_parser.py
+|   |-- nfse_parser.py
+|   |-- fiscal_mapper.py
+|   |-- excel_exporter.py
+|   |-- logger.py
+|   |-- statistics.py
+|   |-- pagination.py
+|
+|-- downloads/
+|-- xmls/
+|-- outputs/
+|-- logs/
+|-- backups/
 ```
 
-A base é cumulativa.
+### Responsabilidades dos módulos
 
-Registros já existentes não são importados novamente.
+| Arquivo | Responsabilidade |
+|---|---|
+| `main.py` | Orquestra a execução completa |
+| `config.py` | Carrega e valida configurações |
+| `login.py` | Autentica no BRProj |
+| `filtros.py` | Seleciona empresas, aba e período |
+| `download.py` | Realiza o download único dos XMLs |
+| `extractor.py` | Extrai XMLs e trata duplicidades |
+| `nfe_parser.py` | Processa documentos NF-e |
+| `cte_parser.py` | Processa documentos CT-e |
+| `nfse_parser.py` | Processa documentos NFS-e |
+| `fiscal_mapper.py` | Converte documentos para o layout fiscal |
+| `excel_exporter.py` | Gera e atualiza a Base Fiscal |
+| `logger.py` | Registra eventos da execução |
+| `statistics.py` | Consolida estatísticas |
+| `pagination.py` | Módulo legado do portal anterior |
 
----
+## Configuração do ambiente
 
-# Controle de Duplicidade
+### Pré-requisitos
 
-O controle é realizado através da coluna:
+- Windows ou Windows Server.
+- Python instalado.
+- Dependências Python do projeto.
+- Playwright com Chromium instalado.
+- Acesso ao portal BRProj.
+
+### Instalação das dependências
+
+Na raiz do projeto, executar:
+
+```powershell
+py -m pip install -r requirements.txt
+```
+
+Instalar o Chromium:
+
+```powershell
+py -m playwright install chromium
+```
+
+### Arquivo .env
+
+Criar o arquivo `.env` na raiz do projeto:
+
+```dotenv
+BRPROJ_USUARIO=
+BRPROJ_SENHA=
+
+BRPROJ_URL=https://appbrgde.brproj.com.br/login
+
+DOWNLOAD_DIR=downloads
+XML_DIR=xmls
+LOG_DIR=logs
+OUTPUT_DIR=outputs
+```
+
+Preencher usuário e senha com as credenciais autorizadas.
+
+O arquivo `.env` contém informações sensíveis e não deve ser versionado.
+
+O `.env.example` deve conter somente exemplos, sem credenciais reais.
+
+## Seleção das empresas
+
+O módulo `filtros.py` seleciona todas as empresas disponíveis no portal.
+
+A quantidade de empresas não é fixa.
+
+No teste realizado em 10/12/2026, o portal apresentava 22 empresas.
+
+O processo deve continuar funcionando caso novas empresas sejam adicionadas ou removidas.
+
+## Download e extração dos XMLs
+
+### Estrutura do ZIP
+
+O arquivo ZIP disponibilizado pelo portal pode conter:
+
+```text
+xmls-documentos-2026-12-10.zip
+|
+|-- CTe/
+|   |-- documento.xml
+|
+|-- NFe/
+|   |-- documento.xml
+|   |-- Canceladas/
+|       |-- documento-cancelamento.xml
+|
+|-- NFSe/
+|   |-- documento.xml
+|   |-- Canceladas/
+|       |-- documento.xml
+```
+
+### Regras de extração
+
+O módulo `extractor.py`:
+
+- Percorre as pastas internas do ZIP.
+- Identifica arquivos XML.
+- Extrai os documentos diretamente para `xmls/`.
+- Preserva os nomes originais.
+- Não sobrescreve arquivos existentes.
+- Ignora eventos de cancelamento conforme a regra atual.
+- Registra a quantidade de arquivos novos, duplicados e ignorados.
+
+O ZIP original permanece em `downloads/`.
+
+### Atenção aos cancelamentos
+
+Ignorar um evento de cancelamento durante a extração não significa necessariamente remover da Base Fiscal um documento anteriormente processado.
+
+Esse comportamento exige validação fiscal específica e não foi alterado durante a migração.
+
+## Processamento fiscal
+
+O projeto processa três tipos de documentos.
+
+### NF-e
+
+Responsável por:
+
+- Identificar emitente e destinatário.
+- Extrair informações dos produtos.
+- Identificar CFOP e CST.
+- Extrair bases e valores de tributos.
+- Gerar registros fiscais por item, conforme as regras existentes.
+
+### CT-e
+
+Responsável por:
+
+- Identificar emitente.
+- Identificar remetente e destinatário.
+- Identificar o tomador do transporte.
+- Extrair valores do serviço.
+- Extrair informações tributárias.
+- Gerar registros fiscais conforme o mapeamento existente.
+
+### NFS-e
+
+Responsável por:
+
+- Identificar prestador e tomador.
+- Extrair informações do serviço.
+- Identificar valores e informações tributárias disponíveis.
+- Gerar registros fiscais conforme as regras existentes.
+
+### Preservação das regras fiscais
+
+A migração para o novo portal não alterou:
+
+- `nfe_parser.py`
+- `cte_parser.py`
+- `nfse_parser.py`
+- `fiscal_mapper.py`
+- `excel_exporter.py`
+
+Nenhuma nova regra de CFOP, CST, impostos, unidade de negócio ou preenchimento de campos ausentes foi introduzida.
+
+## Geração da Base Fiscal
+
+O arquivo gerado é:
+
+```text
+outputs/Base_Fiscal.xlsx
+```
+
+A planilha utiliza a aba:
+
+```text
+Export
+```
+
+### Geração incremental
+
+O módulo `excel_exporter.py` implementa o controle incremental.
+
+Quando a planilha não existe:
+
+1. Cria o arquivo.
+2. Cria a aba Export.
+3. Insere o cabeçalho.
+4. Adiciona os registros fiscais.
+
+Quando a planilha já existe:
+
+1. Abre o arquivo existente.
+2. Valida o cabeçalho.
+3. Identifica as chaves já registradas.
+4. Acrescenta somente registros novos.
+5. Preserva os registros anteriores.
+
+### Controle de duplicidades
+
+A identificação de registros utiliza o campo:
 
 ```text
 CHAVE_ITEM
 ```
 
-Formato:
+O exportador evita:
+
+- Duplicidades dentro da execução atual.
+- Inclusão de registros cuja chave já existe na planilha.
+
+O processamento considera os XMLs armazenados em `xmls/`, inclusive documentos de execuções anteriores.
+
+### Persistência dos dados
+
+As pastas abaixo contêm dados operacionais:
 
 ```text
-CHAVE_ACESSO_ITEM
+downloads/
+xmls/
+outputs/
+logs/
+backups/
 ```
 
-Exemplo:
+Essas pastas não devem ser apagadas indiscriminadamente durante a atualização na VM.
+
+Especialmente:
 
 ```text
-43240612345678000123550010000012341000012345_1
+outputs/Base_Fiscal.xlsx
 ```
 
-Cada item fiscal pode existir apenas uma vez dentro da Base_Fiscal.xlsx.
+deve ser preservada para manter o histórico incremental.
 
----
+## Testes realizados
 
-# Campos Adicionados ao Projeto
+### Teste de autenticação
 
-Campos implementados especificamente para controle interno:
+Resultado:
 
-- TIPO_DOCUMENTO
-- CHAVE
-- CHAVE_ITEM
-- CD_UNI_NEG
+- Login automático realizado.
+- Redirecionamento correto.
+- Página Recebidos/Tomados carregada.
 
-O campo CD_UNI_NEG é obtido a partir dos 3 últimos dígitos do estabelecimento presente no CNPJ do destinatário/tomador.
+### Teste de filtros
 
----
+Resultado:
+
+- Seleção de todas as empresas.
+- Acesso à aba Recebidos/Tomados.
+- Seleção do período Ontem.
+- Carregamento da listagem.
+
+### Teste de download
+
+Resultado:
+
+- Download único concluído.
+- ZIP salvo em `downloads/`.
+- NF-e, CT-e e NFS-e disponíveis no arquivo.
+
+### Teste de extração
+
+Resultado:
+
+| Indicador | Quantidade |
+|---|---:|
+| XMLs encontrados | 34 |
+| XMLs novos | 32 |
+| Duplicados | 0 |
+| Cancelamentos ignorados | 2 |
+
+### Teste dos parsers
+
+Resultado:
+
+| Documento | Quantidade |
+|---|---:|
+| NF-e | 16 |
+| CT-e | 12 |
+| NFS-e | 4 |
+| Total | 32 |
+
+### Teste do mapeamento fiscal
+
+Resultado:
+
+- Documentos processados: 32
+- Registros fiscais gerados: 46
+- Erros apresentados: 0
+
+### Primeira execução completa
+
+Data: 10/12/2026.
+
+Resultado:
+
+| Indicador | Quantidade |
+|---|---:|
+| Downloads realizados | 1 |
+| XMLs novos | 0 |
+| XMLs duplicados | 32 |
+| Cancelamentos ignorados | 2 |
+| NF-e processadas | 16 |
+| CT-e processados | 12 |
+| NFS-e processadas | 4 |
+| Registros fiscais gerados | 46 |
+| Registros adicionados ao Excel | 46 |
+| Erros | 0 |
+| Tempo de execução | 9 segundos |
+
+A primeira execução completa foi concluída com sucesso.
+
+Os XMLs já estavam armazenados em `xmls/` devido aos testes anteriores.
+
+A planilha oficial local foi criada em:
+
+```text
+outputs/Base_Fiscal.xlsx
+```
+
+### Validação incremental pendente
+
+Ainda precisamos confirmar a segunda execução completa.
+
+Utilizando os mesmos documentos, o resultado esperado é:
+
+```text
+Registros recebidos: 46
+Registros novos adicionados: 0
+Registros duplicados ignorados: 46
+Total de linhas na base: 46
+```
+
+Essa validação deverá ser realizada antes da publicação da nova versão.
+
+## Execução local
+
+### Validar sintaxe
+
+```powershell
+py -m py_compile main.py
+```
+
+### Executar rotina
+
+```powershell
+py main.py
+```
+
+O navegador é iniciado em modo:
+
+```python
+headless=True
+```
+
+Portanto, a automação não apresenta uma janela visível durante a execução.
+
+O funcionamento com a sessão da VM bloqueada deverá ser validado no ambiente de produção.
+
+## Git
+
+### Arquivos ignorados
+
+O `.gitignore` deve contemplar:
+
+```gitignore
+# Variáveis sensíveis
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Ambientes virtuais
+venv/
+.venv/
 
 # Logs
+logs/
+*.log
 
-Os logs são gravados em:
+# Downloads
+downloads/
+
+# XMLs
+xmls/
+
+# Planilhas geradas
+outputs/
+
+# Backups
+backups/
+
+# Banco de dados
+database/
+*.db
+*.sqlite3
+
+# VS Code
+.vscode/
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+
+# Scripts locais
+*.bat
+
+# Scripts de teste
+teste_*.py
+
+# Arquivos temporários
+*.tmp
+~$*
+```
+
+### Verificar alterações
+
+```powershell
+git status --short
+```
+
+### Verificar branch
+
+```powershell
+git branch --show-current
+```
+
+### Verificar versão
+
+```powershell
+git describe --tags --always
+```
+
+### Verificar diferenças
+
+```powershell
+git diff --check
+```
+
+A última versão identificada antes da migração foi:
 
 ```text
-logs/brproj.log
+v0.6.0
 ```
 
-São registrados:
+A nova versão deverá ser definida após a homologação.
 
-- Início da execução
-- Login realizado
-- Downloads efetuados
-- XMLs processados
-- Erros encontrados
-- Resumo da execução
+## Atualização na VM Windows Server
 
----
+A atualização deve preservar a instalação existente.
 
-# Configuração
+### Antes da atualização
 
-Criar arquivo:
+1. Identificar a pasta de instalação.
+2. Verificar a branch e a versão atual.
+3. Verificar alterações locais no Git.
+4. Fazer backup do `.env`.
+5. Fazer backup da `Base_Fiscal.xlsx`.
+6. Preservar os XMLs históricos.
+7. Verificar as configurações do Agendador de Tarefas.
 
-```env
+### Atualização do código
+
+Atualizar somente os arquivos versionados.
+
+Não sobrescrever automaticamente:
+
+```text
 .env
+downloads/
+xmls/
+outputs/
+logs/
+backups/
 ```
 
-Conteúdo:
+O Git não transporta arquivos ignorados pelo `.gitignore`.
 
-```env
-BRPROJ_USUARIO=
-BRPROJ_SENHA=
-BRPROJ_URL=
+### Dependências
+
+Na VM, validar:
+
+```powershell
+py -m pip install -r requirements.txt
 ```
 
----
+E, se necessário:
 
-# Instalação
-
-## Criar ambiente virtual
-
-Windows
-
-```bash
-python -m venv .venv
+```powershell
+py -m playwright install chromium
 ```
 
-```bash
-.venv\Scripts\activate
+### Validação na VM
+
+Após a atualização:
+
+1. Validar o `.env`.
+2. Confirmar o acesso ao novo portal.
+3. Executar `main.py` manualmente.
+4. Verificar os logs.
+5. Conferir a planilha fiscal.
+6. Confirmar a ausência de duplicidades.
+7. Validar a execução pelo Agendador de Tarefas.
+8. Testar a execução com a sessão bloqueada.
+
+Não utilizar comandos destrutivos do Git sem verificar previamente os arquivos locais.
+
+## Pontos fiscais pendentes
+
+Os seguintes pontos foram identificados para avaliação futura:
+
+### CT-e 534
+
+Verificar o preenchimento do campo:
+
+```text
+CD_UNI_NEG
 ```
 
----
+O documento apresenta a unidade de negócio vazia na planilha.
 
-## Instalar dependências
+A regra fiscal não foi alterada durante a migração.
 
-```bash
-pip install -r requirements.txt
-```
+### NFS-e
 
----
+Avaliar posteriormente:
 
-## Instalar Playwright
+- Representação dos municípios.
+- Campos fiscais vazios.
+- Informações tributárias disponíveis nos XMLs.
 
-```bash
-playwright install
-```
+Essas avaliações devem ser realizadas separadamente da migração técnica.
 
----
+## Segurança e manutenção
 
-# Execução
+- Nunca versionar credenciais.
+- Preservar XMLs e planilhas históricas.
+- Manter backups antes de atualizações.
+- Não alterar regras fiscais sem homologação.
+- Validar novas versões localmente antes da instalação na VM.
+- Preservar configurações específicas de cada ambiente.
+- Registrar alterações relevantes no Git.
 
-```bash
-python main.py
-```
+## Status do projeto
 
----
+**Migração técnica para o novo BRProj:**
 
-# Execução Agendada
-
-O projeto pode ser executado através:
-
-- Arquivo BAT
-- Agendador de Tarefas do Windows
-
-Atualmente é utilizado para execução automática diária.
-
----
-
-# Tecnologias Utilizadas
-
-- Python
-- Playwright
-- OpenPyXL
-- python-dotenv
-
----
-
-# Histórico de Versão
-
-## v0.4.0
-
-Implementado até esta versão:
-
-- Download automatizado BR Proj
-- Extração de ZIPs
-- Parser NF-e
-- Parser CT-e
-- Parser NFS-e
-- Fiscal Mapper unificado
-- Exportação Base_Fiscal.xlsx
-- Campo TIPO_DOCUMENTO
-- Campo CHAVE
-- Campo CHAVE_ITEM
-- Campo CD_UNI_NEG
-- Deduplicação por CHAVE_ITEM
-- Atualização incremental da base
-
----
-
-# Autor
-
-Willian Pedro Santin
-
-Projeto interno para automação da obtenção e consolidação de documentos fiscais eletrônicos através do portal BR Proj.
-``
+- Login: validado.
+- Filtros: validados.
+- Download: validado.
+- Extração: validada.
+- Parsers: validados.
+- Mapeamento fiscal: validado.
+- Primeira execução completa: validada.

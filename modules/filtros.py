@@ -1,47 +1,68 @@
 from playwright.sync_api import Page
-from datetime import datetime, timedelta
 
-def obter_data_anterior():
-    ontem = datetime.now() - timedelta(days=1)
-    return ontem.strftime("%d/%m/%Y")
 
-def configurar_filtros(page: Page, modo="documentos"):
-    print("URL atual:")
-    print(page.url)
-    print("Título:")
-    print(page.title())
-    page.check('input[name="radiotipo"][value="recebidas"]')
-    if modo == "documentos":
-        page.uncheck("#chknfsen")
-        page.check("#chknfe")
-        page.check("#chkcte")
-    elif modo == "nfse":
-        page.uncheck("#chknfe")
-        page.uncheck("#chkcte")
-        page.wait_for_selector("#chknfsen", timeout=10000)
-        page.check("#chknfsen")
-    page.check('input[name="checktransf"]')
-    data_consulta = obter_data_anterior()
-    page.fill("#FormEmitDe", data_consulta)
-    page.fill("#FormEmitAte", data_consulta)
+def selecionar_todas_empresas(page: Page):
 
-    # page.fill("#FormEmitDe", "14/09/2026")
-    # page.fill("#FormEmitAte", "20/09/2026")
+    print("Verificando seleção das empresas...")
 
-    page.fill("#destincnpj", "")
-    page.click('a[href="javascript:filtros.submit()"]')
-    page.wait_for_load_state("networkidle")
-    print(f"Filtros configurados: {modo}")    
-    print(
-    f"Modo selecionado: {modo}"
+    # Aguarda a página Recebidos/Tomados carregar
+    page.locator('a[title="Recebidos/Tomados"][href="/"]').wait_for(
+        state="visible",
+        timeout=30000
     )
 
-    print(
-        f"Página atual após pesquisa:"
+    # Localiza o botão de seleção das empresas
+    botao_empresas = page.locator(
+        'header button[aria-haspopup="dialog"]'
     )
 
-    texto = page.locator(
-        "text=/\\d+\\s+de\\s+\\d+/"
-    ).first.text_content()
+    # Aguarda o botão ficar disponível
+    botao_empresas.wait_for(
+        state="visible",
+        timeout=30000
+    )
 
-    print(texto)
+    # Abre o seletor
+    botao_empresas.click()
+
+    print("Seletor de empresas aberto.")
+
+    # Localiza a opção Todas
+    checkbox_todas = page.get_by_role(
+        "checkbox",
+        name="Todas",
+        exact=False
+    )
+
+    # Marca todas, caso necessário
+    if checkbox_todas.get_attribute("data-state") != "checked":
+        checkbox_todas.click()
+
+    # Confirma a seleção
+    page.get_by_role(
+        "button",
+        name="Aplicar"
+    ).click()
+
+    print("Todas as empresas selecionadas.")
+
+
+def configurar_filtros(page: Page):
+
+    selecionar_todas_empresas(page)
+
+    print("Acessando documentos recebidos/tomados...")
+
+    page.locator(
+        'a[title="Recebidos/Tomados"][href="/"]'
+    ).click()
+
+    print("Selecionando período: Ontem...")
+
+    page.get_by_role(
+        "button",
+        name="Ontem",
+        exact=True
+    ).click()
+
+    print("Filtros configurados com sucesso.")
